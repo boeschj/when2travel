@@ -137,4 +137,4 @@ Extract when:
 
 ## Code Style
 
-All style rules live in the rule files at `.claude/rules/`: `code-patterns.md` (naming, functions, types), `conventions.md` (vocabulary, docs, dependencies, commits), `react-patterns.md`, and `worker-d1.md`. They load automatically by path. Leave every touched file fully conformant.
+All style rules live in the rule files at `.claude/rules/`: `code-patterns.md` (naming, functions, types), `conventions.md` (vocabulary, docs, dependencies, commits), `code-philosophy.md`, `pattern-fundamentals.md`, `functions.md`, `components.md`, `typescript.md`, `reasoning-loop.md`, `react-patterns.md`, and `worker-d1.md`. They load automatically by path. Leave every touched file fully conformant.

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   useCurrentUserResponse,
   usePlanAuthContext,
@@ -63,15 +63,9 @@ function PlanResultsPage() {
 
   const recommendation = availability?.recommendation ?? null;
   const bestWindow = availability?.recommendedWindow ?? null;
-  const respondents = useMemo(
-    () => mapResponsesToRespondents(plan.responses, hasResponseToken),
-    [plan.responses, hasResponseToken],
-  );
-
-  const respondentColorMap = useMemo(
-    () => buildColorMap(respondents.map(r => r.id)),
-    [respondents],
-  );
+  const respondents = mapResponsesToRespondents(plan.responses, hasResponseToken);
+  const respondentIds = respondents.map(respondent => respondent.id);
+  const respondentColorMap = buildColorMap(respondentIds);
   const popoverParticipants = getPopoverParticipants({
     popoverDate,
     responses: plan.responses,
@@ -122,60 +116,58 @@ function PlanResultsPage() {
   });
 
   return (
-    <div className="bg-background text-foreground relative flex min-h-screen w-full flex-col overflow-x-hidden">
-      <main className="flex flex-1 flex-col items-center px-6 pt-4 pb-20 md:px-12 md:pt-10 xl:px-20">
-        <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-8">
-          <PlanHeader
-            name={plan.name}
-            numDays={plan.numDays}
-            startRange={plan.startRange}
-            endRange={plan.endRange}
-            variant="results"
-            showMenu={isCreator}
-            onEdit={handleEditPlan}
+    <main className="bg-background text-foreground min-w-0 flex-1 px-4 py-4 md:px-6 lg:px-8 xl:px-12">
+      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-5">
+        <PlanHeader
+          name={plan.name}
+          numDays={plan.numDays}
+          startRange={plan.startRange}
+          endRange={plan.endRange}
+          variant="results"
+          showMenu={isCreator}
+          onEdit={handleEditPlan}
+          onShare={handleShareLink}
+          deleteConfig={deleteConfig}
+        />
+
+        {!hasRespondents && (
+          <NoRespondentsState
+            onAddAvailability={handleEditAvailability}
             onShare={handleShareLink}
-            deleteConfig={deleteConfig}
           />
+        )}
 
-          {!hasRespondents && (
-            <NoRespondentsState
-              onAddAvailability={handleEditAvailability}
-              onShare={handleShareLink}
+        {hasRespondents && (
+          <ResultsProvider
+            plan={plan}
+            respondents={respondents}
+            respondentColorMap={respondentColorMap}
+            bestWindow={bestWindow}
+            selectedRespondentId={selectedRespondentId}
+            onRespondentClick={setSelectedRespondentId}
+            onDateClick={handleDateClick}
+          >
+            <ResultsGrid
+              recommendation={recommendation}
+              isCreator={isCreator}
+              currentUserResponse={currentUserResponse}
+              onEditPlan={handleEditPlan}
+              onEditAvailability={handleEditAvailability}
             />
-          )}
+          </ResultsProvider>
+        )}
 
-          {hasRespondents && (
-            <ResultsProvider
-              plan={plan}
-              respondents={respondents}
-              respondentColorMap={respondentColorMap}
-              bestWindow={bestWindow}
-              selectedRespondentId={selectedRespondentId}
-              onRespondentClick={setSelectedRespondentId}
-              onDateClick={handleDateClick}
-            >
-              <ResultsGrid
-                recommendation={recommendation}
-                isCreator={isCreator}
-                currentUserResponse={currentUserResponse}
-                onEditPlan={handleEditPlan}
-                onEditAvailability={handleEditAvailability}
-              />
-            </ResultsProvider>
-          )}
-
-          <DateAvailabilityDialog
-            date={popoverDate ?? new Date()}
-            availableCount={popoverAvailableCount}
-            totalCount={respondents.length}
-            participants={popoverParticipants}
-            open={isPopoverOpen}
-            onOpenChange={setIsPopoverOpen}
-            onSelectRespondent={setSelectedRespondentId}
-          />
-        </div>
-      </main>
-    </div>
+        <DateAvailabilityDialog
+          date={popoverDate ?? new Date()}
+          availableCount={popoverAvailableCount}
+          totalCount={respondents.length}
+          participants={popoverParticipants}
+          open={isPopoverOpen}
+          onOpenChange={setIsPopoverOpen}
+          onSelectRespondent={setSelectedRespondentId}
+        />
+      </div>
+    </main>
   );
 }
 
@@ -247,8 +239,8 @@ function ResultsGrid({
   const hasResponded = !!currentUserResponse;
 
   return (
-    <div className="grid grid-cols-1 gap-6 min-[1350px]:grid-cols-[minmax(300px,420px)_1fr] min-[1350px]:items-stretch min-[1350px]:gap-10">
-      <div className="order-1 min-[1350px]:h-full">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(17rem,1fr)_minmax(0,2fr)]">
+      <div className="min-w-0">
         {recommendation && (
           <SmartRecommendationsCard
             recommendationResult={recommendation}
@@ -263,13 +255,11 @@ function ResultsGrid({
         )}
       </div>
 
-      <div className="order-2 min-w-0 min-[1350px]:h-full">
-        <div className="bg-surface-dark border-border flex flex-col overflow-hidden rounded-2xl border p-4 min-[1350px]:h-full md:p-6">
-          <RespondentChips />
-          <Separator className="my-4" />
-          <HeatmapHeader />
-          <ResultsCalendar />
-        </div>
+      <div className="bg-surface-dark border-border flex min-w-0 flex-col rounded-2xl border p-4">
+        <RespondentChips />
+        <Separator className="my-3" />
+        <HeatmapHeader />
+        <ResultsCalendar compact />
       </div>
     </div>
   );
@@ -277,7 +267,7 @@ function ResultsGrid({
 
 function HeatmapHeader() {
   return (
-    <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <h3 className="text-text-secondary text-sm font-semibold tracking-wider uppercase">
         Availability Heatmap
       </h3>

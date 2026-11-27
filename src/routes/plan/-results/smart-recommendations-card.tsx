@@ -4,8 +4,7 @@ import { Calendar, Pencil, Plane, Share2, UserPlus } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 
 import { AlternativeSuggestionsModal } from "./alternative-suggestions-modal";
 import type { AlternativeWindow, ShorterTripSuggestion } from "./availability-analysis";
@@ -31,6 +30,20 @@ const ACTION_MODE = {
 
 type ActionMode = (typeof ACTION_MODE)[keyof typeof ACTION_MODE];
 
+const OPTIONS_VIEW = {
+  ALTERNATIVES: "alternatives",
+  SHORTER_TRIP: "shorter-trip",
+} as const;
+
+type OptionsView = (typeof OPTIONS_VIEW)[keyof typeof OPTIONS_VIEW];
+
+const RECOMMENDATION_COPY = {
+  datesLabel: "Your ideal trip dates are",
+  allShorterWindows: "See all shorter trip dates",
+} as const;
+
+const SHORTER_WINDOW_PREVIEW_COUNT = 2;
+
 interface SmartRecommendationsCardProps {
   recommendationResult: RecommendationResult;
   planName: string;
@@ -55,7 +68,7 @@ export function SmartRecommendationsCard({
   className,
 }: SmartRecommendationsCardProps) {
   const { share } = useShare();
-  const [isAlternativesModalOpen, setIsAlternativesModalOpen] = useState(false);
+  const [optionsView, setOptionsView] = useState<OptionsView | null>(null);
 
   const { primary, alternativeWindows } = recommendationResult;
   const isPerfect = primary.kind === RECOMMENDATION_KIND.PERFECT_MATCH;
@@ -81,8 +94,9 @@ export function SmartRecommendationsCard({
 
   const hasAlternatives = alternativeWindows.length > 0;
   const showAdviceBox = !isPerfect;
-  const showAlternativeWindows = !isPerfect && !shorterTripSuggestion && hasAlternatives;
   const showShorterTripWindows = !!shorterTripSuggestion;
+  const dialogWindows =
+    optionsView === OPTIONS_VIEW.SHORTER_TRIP ? shorterTripSuggestion?.windows : alternativeWindows;
 
   const handleAddToCalendar = () => {
     if (!primary.bestWindow) return;
@@ -101,29 +115,35 @@ export function SmartRecommendationsCard({
     void share({ title: planName, text: shareText, url: globalThis.location.href });
   };
 
-  const handleOpenAlternatives = () => setIsAlternativesModalOpen(true);
+  const handleOpenAlternatives = () => setOptionsView(OPTIONS_VIEW.ALTERNATIVES);
+  const handleOpenShorterWindows = () => setOptionsView(OPTIONS_VIEW.SHORTER_TRIP);
+
+  function handleOptionsOpenChange(isOpen: boolean) {
+    if (!isOpen) setOptionsView(null);
+  }
 
   return (
     <>
       <Card
         variant="action"
-        className={cn("h-full p-6 md:p-8", className)}
+        className={cn(
+          "h-full gap-3 p-4 sm:p-5 lg:[@media(max-height:44rem)]:gap-2 lg:[@media(max-height:44rem)]:p-4",
+          className,
+        )}
       >
-        <CardContent className="flex h-full flex-col items-center justify-center gap-4 p-0 text-center">
-          <div
-            className={cn(
-              "flex h-16 w-16 items-center justify-center rounded-full",
-              statusStyles.bgColor,
-            )}
-          >
-            <StatusIcon className={cn("h-8 w-8", statusStyles.iconColor)} />
-          </div>
-          <h2 className="text-foreground text-2xl font-bold md:text-3xl">{primary.headline}</h2>
-          <p className="text-text-secondary text-lg">Your ideal trip dates are:</p>
+        <CardContent className="flex flex-1 flex-col items-center justify-center gap-3 p-0 text-center lg:[@media(max-height:44rem)]:gap-2">
+          <RecommendationHeading
+            headline={primary.headline}
+            icon={StatusIcon}
+            styles={statusStyles}
+          />
           {dateRangeDisplay && (
-            <h3 className="text-foreground text-4xl font-black tracking-tight md:text-5xl lg:text-5xl">
-              {dateRangeDisplay}
-            </h3>
+            <div className="space-y-1">
+              <p className="text-text-secondary text-sm">{RECOMMENDATION_COPY.datesLabel}</p>
+              <h3 className="text-foreground text-3xl font-black tracking-tight sm:text-4xl">
+                {dateRangeDisplay}
+              </h3>
+            </div>
           )}
 
           {availabilityText && (
@@ -135,24 +155,25 @@ export function SmartRecommendationsCard({
           )}
 
           {showAdviceBox && (
-            <AdviceBox
-              adviceText={primary.advice}
-              hasAlternatives={hasAlternatives}
-              onSeeAlternatives={handleOpenAlternatives}
-            />
-          )}
-
-          {showAlternativeWindows && <AlternativeWindowsList windows={alternativeWindows} />}
-
-          {showShorterTripWindows && (
-            <div className="w-full max-w-lg">
-              <p className="text-text-secondary mb-2 text-sm">
-                Perfect {shorterTripSuggestion.duration}-day windows:
-              </p>
-              <AlternativeWindowsList windows={shorterTripSuggestion.windows} />
+            <div className="w-full max-w-lg space-y-3 lg:[@media(max-height:44rem)]:space-y-2">
+              <AdviceBox
+                adviceText={primary.advice}
+                hasAlternatives={hasAlternatives}
+                onSeeAlternatives={handleOpenAlternatives}
+              />
+              {!shorterTripSuggestion && <AlternativeWindowsList windows={alternativeWindows} />}
             </div>
           )}
 
+          {showShorterTripWindows && (
+            <ShorterTripWindows
+              suggestion={shorterTripSuggestion}
+              onSeeAll={handleOpenShorterWindows}
+            />
+          )}
+        </CardContent>
+
+        <CardFooter className="shrink-0 justify-center p-0">
           <RecommendationActions
             actionMode={actionMode}
             shorterTripDuration={shorterTripSuggestion?.duration}
@@ -164,20 +185,46 @@ export function SmartRecommendationsCard({
             onShare={handleShare}
             onAddToCalendar={handleAddToCalendar}
           />
-        </CardContent>
+        </CardFooter>
       </Card>
 
       <AlternativeSuggestionsModal
-        open={isAlternativesModalOpen}
-        onOpenChange={setIsAlternativesModalOpen}
-        alternatives={alternativeWindows}
+        open={optionsView !== null}
+        onOpenChange={handleOptionsOpenChange}
+        alternatives={dialogWindows ?? alternativeWindows}
       />
     </>
   );
 }
 
+function RecommendationHeading({
+  headline,
+  icon: Icon,
+  styles,
+}: {
+  headline: string;
+  icon: React.ElementType;
+  styles: { bgColor: string; iconColor: string };
+}) {
+  const badgeClassName = cn(
+    "flex size-10 shrink-0 items-center justify-center rounded-full",
+    styles.bgColor,
+  );
+  const iconClassName = cn("size-5", styles.iconColor);
+
+  return (
+    <div className="flex items-center justify-center gap-3">
+      <div className={badgeClassName}>
+        <Icon className={iconClassName} />
+      </div>
+      <h2 className="text-foreground text-xl leading-tight font-bold sm:text-2xl">{headline}</h2>
+    </div>
+  );
+}
+
+const PRIMARY_BUTTON_CLASS = "min-h-11 px-3 py-2.5 text-base whitespace-normal";
 const OUTLINE_BUTTON_CLASS =
-  "w-full border-border hover:border-primary hover:text-primary font-semibold rounded-full h-auto py-3";
+  "w-full min-h-11 h-auto gap-1 border-border hover:border-primary hover:text-primary font-semibold px-2 py-2";
 
 interface RecommendationActionsProps {
   actionMode: ActionMode;
@@ -203,7 +250,7 @@ function RecommendationActions({
   onAddToCalendar,
 }: RecommendationActionsProps) {
   return (
-    <div className="flex w-full max-w-lg flex-col gap-3 pt-2">
+    <div className="flex w-full max-w-lg flex-col gap-2 pt-1">
       {actionMode === ACTION_MODE.DURATION_EDIT && shorterTripDuration && onEditDuration && (
         <DurationEditActions
           duration={shorterTripDuration}
@@ -257,14 +304,10 @@ interface AvailabilitySectionProps {
 
 function AvailabilitySection({ icon: Icon, iconColor, text }: AvailabilitySectionProps) {
   return (
-    <>
-      <Separator className="w-full max-w-lg" />
-      <div className="flex items-center gap-2">
-        <Icon className={cn("h-5 w-5", iconColor)} />
-        <span className="text-foreground font-bold">{text}</span>
-      </div>
-      <Separator className="w-full max-w-lg" />
-    </>
+    <div className="border-border flex w-full max-w-lg items-center justify-center gap-2 border-y py-2">
+      <Icon className={cn("size-4 shrink-0", iconColor)} />
+      <span className="text-foreground text-sm font-semibold">{text}</span>
+    </div>
   );
 }
 
@@ -276,13 +319,13 @@ interface AdviceBoxProps {
 
 function AdviceBox({ adviceText, hasAlternatives, onSeeAlternatives }: AdviceBoxProps) {
   return (
-    <div className="bg-surface-darker w-full max-w-lg rounded-lg p-4 text-left">
-      <p className="text-foreground">{adviceText}</p>
+    <div className="bg-surface-darker w-full max-w-lg rounded-lg p-3 text-left">
+      <p className="text-foreground text-sm wrap-anywhere">{adviceText}</p>
       {hasAlternatives && (
         <Button
           variant="link"
           onClick={onSeeAlternatives}
-          className="text-primary mt-3 h-auto p-0 font-medium"
+          className="text-primary mt-2 h-auto p-0 font-medium"
         >
           See Alternatives →
         </Button>
@@ -306,6 +349,35 @@ function AlternativeWindowsList({ windows }: { windows: AlternativeWindow[] }) {
   );
 }
 
+function ShorterTripWindows({
+  suggestion,
+  onSeeAll,
+}: {
+  suggestion: ShorterTripSuggestion;
+  onSeeAll: () => void;
+}) {
+  const hasMoreWindows = suggestion.windows.length > SHORTER_WINDOW_PREVIEW_COUNT;
+
+  if (hasMoreWindows) {
+    return (
+      <Button
+        variant="link"
+        onClick={onSeeAll}
+        className="h-auto p-0"
+      >
+        {RECOMMENDATION_COPY.allShorterWindows}
+      </Button>
+    );
+  }
+
+  return (
+    <div className="w-full max-w-lg space-y-1">
+      <p className="text-text-secondary text-sm">Perfect {suggestion.duration}-day windows:</p>
+      <AlternativeWindowsList windows={suggestion.windows} />
+    </div>
+  );
+}
+
 interface DurationEditActionsProps {
   duration: number;
   onEditDuration: () => void;
@@ -322,6 +394,7 @@ function DurationEditActions({
       <Button
         onClick={onEditDuration}
         size="cta"
+        className={PRIMARY_BUTTON_CLASS}
       >
         Change to {duration} Days
         <Pencil className="ml-2 h-5 w-5" />
@@ -354,18 +427,19 @@ function PerfectMatchActions({
       <Button
         onClick={onCheckFlights}
         size="cta"
+        className={PRIMARY_BUTTON_CLASS}
       >
         Check Flights
         <Plane className="ml-2 h-5 w-5" />
       </Button>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2">
         <Button
           onClick={onAddToCalendar}
           variant="outline"
           size="lg"
           className={OUTLINE_BUTTON_CLASS}
         >
-          <Calendar className="mr-2 h-4 w-4" />
+          <Calendar className="size-4" />
           Add to Cal
         </Button>
         <Button
@@ -374,7 +448,7 @@ function PerfectMatchActions({
           size="lg"
           className={OUTLINE_BUTTON_CLASS}
         >
-          <Share2 className="mr-2 h-4 w-4" />
+          <Share2 className="size-4" />
           Share
         </Button>
       </div>
@@ -394,6 +468,7 @@ function AddDatesActions({
       <Button
         onClick={onEditAvailability}
         size="cta"
+        className={PRIMARY_BUTTON_CLASS}
       >
         Add Dates
         <UserPlus className="ml-2 h-5 w-5" />
@@ -464,6 +539,7 @@ function BlockerActions({
       <Button
         onClick={onEditAvailability}
         size="cta"
+        className={PRIMARY_BUTTON_CLASS}
       >
         {label}
         <Pencil className="ml-2 h-5 w-5" />
@@ -495,6 +571,7 @@ function GenericEditActions({
       <Button
         onClick={onEditAvailability}
         size="cta"
+        className={PRIMARY_BUTTON_CLASS}
       >
         Edit Availability
         <Pencil className="ml-2 h-5 w-5" />

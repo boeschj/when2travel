@@ -1,5 +1,5 @@
-import { useMemo } from "react";
 import { addMonths, eachDayOfInterval, format } from "date-fns";
+import type { DayButtonProps } from "react-day-picker";
 
 import { DATE_FORMATS } from "@/lib/date/constants";
 import { parseAPIDate, toISODateString } from "@/lib/date/types";
@@ -17,7 +17,32 @@ interface ResultsCalendarProps {
   showNavigation?: boolean;
   className?: string;
   numberOfMonths?: 1 | 2;
+  compact?: boolean;
 }
+
+const HIDDEN_CAPTION_CLASSES = { nav: "hidden", month_caption: "hidden" };
+const COMPACT_CALENDAR_CLASSES = {
+  ...HIDDEN_CAPTION_CLASSES,
+  weekdays: "grid grid-cols-7 gap-x-1",
+  weekday: "text-muted-foreground text-center text-xs font-medium",
+  week: "mt-1 grid grid-cols-7 gap-x-1",
+  day: "flex aspect-square max-h-9.5 w-full min-w-0 items-center justify-center",
+};
+const DEFAULT_MONTH_LAYOUT = {
+  panelClassName: "",
+  contentClassName: "flex flex-col gap-4",
+  calendarClassName:
+    "bg-transparent p-0 [--cell-size:--spacing(11)] md:[--cell-size:--spacing(12)]",
+  calendarClassNames: HIDDEN_CAPTION_CLASSES,
+  DayButton: HeatmapDayButton,
+};
+const COMPACT_MONTH_LAYOUT = {
+  panelClassName: "w-full max-w-72",
+  contentClassName: "flex w-full min-w-0 flex-col gap-2",
+  calendarClassName: "w-full bg-transparent p-0",
+  calendarClassNames: COMPACT_CALENDAR_CLASSES,
+  DayButton: CompactHeatmapDayButton,
+};
 
 interface MonthPanelProps {
   month: Date;
@@ -30,12 +55,14 @@ interface MonthPanelProps {
   onPrevious: () => void;
   onNext: () => void;
   onMonthChange: (month: Date) => void;
+  compact: boolean;
 }
 
 export function ResultsCalendar({
   showNavigation = true,
   className,
   numberOfMonths = 2,
+  compact = false,
 }: ResultsCalendarProps) {
   const { plan, selectedRespondentId, respondentColorMap } = useResultsValue();
   const { onDateClick } = useResultsActions();
@@ -47,44 +74,22 @@ export function ResultsCalendar({
     goToNext,
   } = useMonthNavigation(parseAPIDate(plan.startRange));
 
-  const dateRange = useMemo(
-    () => ({
-      start: parseAPIDate(plan.startRange),
-      end: parseAPIDate(plan.endRange),
-    }),
-    [plan.startRange, plan.endRange],
-  );
-
-  const responses = useMemo(() => plan.responses ?? [], [plan.responses]);
-
-  const availabilityMap = useMemo(() => {
-    const map = buildAvailabilityMap(dateRange, responses);
-    return map;
-  }, [dateRange, responses]);
-
-  const months = useMemo(() => {
-    const result = [currentMonth];
-    if (numberOfMonths === 2) {
-      result.push(addMonths(currentMonth, 1));
-    }
-    return result;
-  }, [currentMonth, numberOfMonths]);
-
-  const heatmapContext = useMemo(
-    () => ({
-      availabilityMap,
-      selectedRespondentId,
-      respondentColorMap,
-      onDateClick,
-    }),
-    [availabilityMap, selectedRespondentId, respondentColorMap, onDateClick],
-  );
-
+  const dateRange = { start: parseAPIDate(plan.startRange), end: parseAPIDate(plan.endRange) };
+  const responses = plan.responses ?? [];
+  const availabilityMap = buildAvailabilityMap(dateRange, responses);
+  const heatmapContext = { availabilityMap, selectedRespondentId, respondentColorMap, onDateClick };
   const hasMultipleMonths = numberOfMonths > 1;
+  const months = hasMultipleMonths ? [currentMonth, addMonths(currentMonth, 1)] : [currentMonth];
+  const layoutClassName = cn(
+    compact && "mx-auto grid w-full max-w-[38rem] grid-cols-1 justify-items-center gap-4",
+    compact && hasMultipleMonths && "md:grid-cols-2",
+    !compact && "flex flex-wrap justify-center gap-4 md:gap-0",
+    className,
+  );
 
   return (
     <CalendarProvider value={heatmapContext}>
-      <div className={cn("flex flex-wrap justify-center gap-4 md:gap-0", className)}>
+      <div className={layoutClassName}>
         {months.map((month, index) => {
           const isFirst = index === 0;
           const isLast = index === months.length - 1;
@@ -98,10 +103,11 @@ export function ResultsCalendar({
               isLast={isLast}
               isSingleVisible={isFirst && hasMultipleMonths}
               showNavigation={showNavigation}
-              showDivider={isFirst && hasMultipleMonths}
+              showDivider={isFirst && hasMultipleMonths && !compact}
               onPrevious={goToPrevious}
               onNext={goToNext}
               onMonthChange={setCurrentMonth}
+              compact={compact}
             />
           );
         })}
@@ -121,13 +127,16 @@ function MonthPanel({
   onPrevious,
   onNext,
   onMonthChange,
+  compact,
 }: MonthPanelProps) {
   const showNextButton = showNavigation && (isLast || isSingleVisible);
   const nextButtonHiddenOnDesktop = isSingleVisible && !isLast;
+  const layout = compact ? COMPACT_MONTH_LAYOUT : DEFAULT_MONTH_LAYOUT;
+  const panelClassName = cn("flex min-w-0", !isFirst && "hidden md:flex", layout.panelClassName);
 
   return (
-    <div className="flex">
-      <div className={cn("flex flex-col gap-4", !isFirst && "hidden md:flex")}>
+    <div className={panelClassName}>
+      <div className={layout.contentClassName}>
         <CalendarNavHeader
           month={month}
           onPrevious={onPrevious}
@@ -145,18 +154,22 @@ function MonthPanel({
           fixedWeeks
           weekStartsOn={1}
           disabled={[{ before: dateRange.start }, { after: dateRange.end }]}
-          className="bg-transparent p-0 [--cell-size:--spacing(11)] md:[--cell-size:--spacing(12)]"
-          classNames={{
-            nav: "hidden",
-            month_caption: "hidden",
-          }}
-          components={{
-            DayButton: HeatmapDayButton,
-          }}
+          className={layout.calendarClassName}
+          classNames={layout.calendarClassNames}
+          components={{ DayButton: layout.DayButton }}
         />
       </div>
       {showDivider && <div className="bg-border mx-6 hidden w-px self-stretch md:block" />}
     </div>
+  );
+}
+
+function CompactHeatmapDayButton(props: DayButtonProps) {
+  return (
+    <HeatmapDayButton
+      {...props}
+      className="aspect-square h-auto min-h-0 w-full max-w-9.5 min-w-0 md:h-auto md:w-full [&>span]:size-[90%]"
+    />
   );
 }
 

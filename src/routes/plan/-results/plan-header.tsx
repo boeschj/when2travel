@@ -81,10 +81,10 @@ export function PlanHeader({
   }
 
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-4 md:pb-6", className)}>
-      <div className="flex min-w-72 flex-col gap-2">
+    <div className={cn("flex flex-wrap items-end justify-between gap-3", className)}>
+      <div className="flex min-w-0 flex-col gap-1">
         <div className="flex items-center gap-2">
-          <h1 className="text-4xl leading-tight font-black tracking-[-0.033em] text-white md:text-5xl">
+          <h1 className="text-3xl leading-tight font-black tracking-[-0.033em] wrap-anywhere text-white md:text-4xl">
             {name}
           </h1>
           {onShare && <ShareButton onClick={onShare} />}
@@ -105,7 +105,7 @@ export function PlanHeader({
             />
           )}
         </div>
-        <div className="text-text-secondary mt-1 flex items-center gap-2 text-base leading-normal font-normal md:text-lg">
+        <div className="text-text-secondary flex items-center gap-2 text-base leading-normal font-normal">
           {isDefaultVariant && (
             <>
               <Calendar className="h-5 w-5" />

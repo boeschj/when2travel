@@ -35,7 +35,9 @@ export function RespondentChips({ className }: RespondentChipsProps) {
   };
 
   return (
-    <div className={cn("flex min-w-0 flex-col gap-3", className)}>
+    <div
+      className={cn("flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4", className)}
+    >
       <ChipsHeader
         respondentCount={respondents.length}
         selectedName={selectedDisplayName}
@@ -43,30 +45,28 @@ export function RespondentChips({ className }: RespondentChipsProps) {
         onClear={() => onRespondentClick(null)}
       />
 
-      <ScrollableChipsContainer>
-        <div className="scrollbar-hide flex max-w-full gap-2 overflow-x-auto px-6 py-1">
-          {respondents.map(respondent => {
-            const status = getRespondentStatus({
-              respondent,
-              bestWindow,
-              startRange: plan.startRange,
-              endRange: plan.endRange,
-              requiredDays: plan.numDays,
-            });
-            const isSelected = selectedRespondentId === respondent.id;
+      <div className="scrollbar-hide flex min-w-0 gap-2 overflow-x-auto px-1 py-1">
+        {respondents.map(respondent => {
+          const status = getRespondentStatus({
+            respondent,
+            bestWindow,
+            startRange: plan.startRange,
+            endRange: plan.endRange,
+            requiredDays: plan.numDays,
+          });
+          const isSelected = selectedRespondentId === respondent.id;
 
-            return (
-              <RespondentChip
-                key={respondent.id}
-                respondent={respondent}
-                status={status}
-                isSelected={isSelected}
-                onClick={() => handleChipClick(respondent.id)}
-              />
-            );
-          })}
-        </div>
-      </ScrollableChipsContainer>
+          return (
+            <RespondentChip
+              key={respondent.id}
+              respondent={respondent}
+              status={status}
+              isSelected={isSelected}
+              onClick={() => handleChipClick(respondent.id)}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -80,24 +80,23 @@ interface ChipsHeaderProps {
 
 function ChipsHeader({ respondentCount, selectedName, hasSelection, onClear }: ChipsHeaderProps) {
   return (
-    <div className="flex items-center justify-between">
-      <div className="flex flex-col">
+    <div className="flex shrink-0 items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-col">
         <span className="text-foreground text-xs font-semibold tracking-wider whitespace-nowrap uppercase">
-          Respondents ({respondentCount}/{respondentCount})
+          Respondents ({respondentCount})
         </span>
         <FilterStatus selectedName={selectedName} />
       </div>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={onClear}
-        className={cn(
-          "border-border hover:border-primary hover:text-primary h-6 rounded-full px-2 text-xs hover:scale-100 hover:bg-transparent",
-          !hasSelection && "invisible",
-        )}
-      >
-        Clear
-      </Button>
+      {hasSelection && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onClear}
+          className="border-border hover:border-primary hover:text-primary h-7 rounded-full px-2 text-xs hover:scale-100 hover:bg-transparent"
+        >
+          Clear
+        </Button>
+      )}
     </div>
   );
 }
@@ -108,33 +107,9 @@ function FilterStatus({ selectedName }: { selectedName: string | undefined }) {
   }
 
   return (
-    <span className="text-text-secondary text-sm">
+    <span className="text-text-secondary max-w-48 truncate text-sm">
       Viewing: <span className="text-primary font-medium">{selectedName}</span>
     </span>
-  );
-}
-
-function ScrollableChipsContainer({ children }: { children: React.ReactNode }) {
-  const fadeGradientBase = "pointer-events-none absolute top-0 bottom-0 z-10";
-
-  return (
-    <div className="relative overflow-hidden">
-      <div
-        className={cn(fadeGradientBase, "left-0 w-12")}
-        style={{
-          background:
-            "linear-gradient(to right, var(--color-surface-dark) 0%, var(--color-surface-dark) 20%, transparent 100%)",
-        }}
-      />
-      <div
-        className={cn(fadeGradientBase, "right-0 w-16")}
-        style={{
-          background:
-            "linear-gradient(to left, var(--color-surface-dark) 0%, var(--color-surface-dark) 30%, transparent 100%)",
-        }}
-      />
-      {children}
-    </div>
   );
 }
 

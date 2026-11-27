@@ -104,7 +104,8 @@ function FieldErrorWrapper({
 
   if (!isTouched || isValid) return null;
 
-  const errorMessages = errors.map(error => extractErrorMessage(error));
+  const fieldErrors = errors.flat();
+  const errorMessages = fieldErrors.map(error => extractErrorMessage(error));
   const formattedErrors = errorMessages.map(message => ({ message }));
 
   return (

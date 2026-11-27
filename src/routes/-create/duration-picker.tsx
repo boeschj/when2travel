@@ -1,14 +1,15 @@
-import { Clock, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 
+import { PLAN_VALIDATION } from "@/lib/constants/validation";
 import { pluralize } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useFormFieldContext } from "@/components/ui/tanstack-form";
 
-export const MIN_TRIP_LENGTH_DAYS = 1;
-export const MAX_TRIP_LENGTH_DAYS = 60;
+export const MIN_TRIP_LENGTH_DAYS = PLAN_VALIDATION.DAYS_MIN;
+export const MAX_TRIP_LENGTH_DAYS = PLAN_VALIDATION.DAYS_MAX;
 
 export const STEPPER_LABELS = {
   decrement: "Decrease trip length",
@@ -33,9 +34,8 @@ export function DurationPicker() {
   const daysLabel = pluralize(currentValue, "Day");
 
   return (
-    <Card className="h-full items-center justify-center gap-0 p-6 text-center md:p-8">
-      <SectionHeader />
-      <div className="flex w-full items-center justify-center gap-6">
+    <Card className="items-center justify-center rounded-2xl p-6 text-center md:rounded-3xl md:p-8">
+      <div className="flex w-full items-center justify-center gap-3 sm:gap-6">
         <StepperButton
           icon={Minus}
           label={STEPPER_LABELS.decrement}
@@ -51,19 +51,7 @@ export function DurationPicker() {
           onClick={handleIncrement}
         />
       </div>
-      <p className="text-foreground/40 mt-8 max-w-[200px] text-sm">
-        This is the duration everyone needs to be available for.
-      </p>
     </Card>
-  );
-}
-
-function SectionHeader() {
-  return (
-    <div className="mb-6 flex items-center gap-2">
-      <Clock className="text-primary h-6 w-6" />
-      <h3 className="text-foreground text-lg font-bold">Trip Length</h3>
-    </div>
   );
 }
 

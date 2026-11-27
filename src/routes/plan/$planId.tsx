@@ -27,9 +27,9 @@ function PlanLayout() {
   const { planId } = Route.useParams();
 
   return (
-    <>
+    <div className="flex min-h-dvh flex-col">
       <AppHeader planId={planId} />
       <Outlet />
-    </>
+    </div>
   );
 }

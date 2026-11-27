@@ -1,7 +1,11 @@
 import { useState } from "react";
+import type { FormEvent } from "react";
+import { isSameMonth } from "date-fns";
 
+import { parseAPIDate } from "@/lib/date/types";
 import type { PlanWithResponses } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { FormStep, FormStepActions, FormStepHeading } from "@/components/layout/form-step";
+import { FormStepInput } from "@/components/layout/form-step-input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,13 +16,32 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useFormFieldContext, withForm } from "@/components/ui/tanstack-form";
+import { Button } from "@/components/ui/button";
+import { withForm } from "@/components/ui/tanstack-form";
 
-import { DateInteractionProvider } from "./date-interaction-context";
-import { ManageDatesCard } from "./manage-dates-card";
-import { NameInputCard } from "./name-input-card";
-import { SelectDatesCard } from "./select-dates-card";
-import { useDateInteraction } from "./use-date-interaction";
+import { DateInteractionSection } from "./date-interaction-section";
+
+const RESPONSE_STEPS = {
+  availability: 1,
+  name: 2,
+} as const;
+
+type ResponseStep = (typeof RESPONSE_STEPS)[keyof typeof RESPONSE_STEPS];
+
+const RESPONSE_FORM_COPY = {
+  availabilityHeading: "When can you go?",
+  editAvailabilityHeading: "Edit your availability",
+  nameHeading: "What should we call you?",
+  nameLabel: "Your name",
+  namePlaceholder: "Enter your name",
+  continueLabel: "Continue",
+  submitLabel: "Submit availability",
+  submittingLabel: "Submitting…",
+  saveLabel: "Save changes",
+  savingLabel: "Saving changes…",
+  deleteLabel: "Delete response",
+  deletingLabel: "Deleting response…",
+} as const;
 
 export interface ResponseFormValues {
   name: string;
@@ -31,6 +54,7 @@ const responseFormDefaults: ResponseFormValues = {
 };
 
 interface ResponseFormProps {
+  description: string;
   startRange: PlanWithResponses["startRange"];
   endRange: PlanWithResponses["endRange"];
   numDays: number;
@@ -39,7 +63,6 @@ interface ResponseFormProps {
   isEditMode?: boolean;
   onDelete?: () => void;
   isDeleting?: boolean;
-  className?: string;
 }
 
 export const ResponseForm = withForm({
@@ -52,155 +75,175 @@ export const ResponseForm = withForm({
     endRange,
     numDays,
     existingNames = [],
-    isSubmitting,
+    isSubmitting = false,
     isEditMode = false,
     onDelete,
-    isDeleting,
-    className,
+    isDeleting = false,
+    description,
   }) {
+    const [step, setStep] = useState<ResponseStep>(RESPONSE_STEPS.availability);
     const [showNoDatesWarning, setShowNoDatesWarning] = useState(false);
 
-    const handleSubmit = async (e: React.FormEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
+    const isAvailabilityStep = step === RESPONSE_STEPS.availability;
+    const isBusy = isSubmitting || isDeleting;
+    const backAction = isAvailabilityStep ? undefined : handleBack;
+    const containerClassName = isAvailabilityStep
+      ? getAvailabilityWidthClassName(startRange, endRange)
+      : undefined;
+    const heading = getHeading(isAvailabilityStep, isEditMode);
+    const stepDescription = isAvailabilityStep ? description : undefined;
+    const submitLabel = isAvailabilityStep
+      ? RESPONSE_FORM_COPY.continueLabel
+      : getSubmitLabel(isEditMode, isSubmitting);
+
+    function handleBack() {
+      setStep(RESPONSE_STEPS.availability);
+    }
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+      event.preventDefault();
+      if (isBusy) return;
+      if (isAvailabilityStep) {
+        setStep(RESPONSE_STEPS.name);
+        return;
+      }
+      if (isEditMode && !form.state.isDirty) return;
 
       const nameErrors = await form.validateField("name", "submit");
       if (nameErrors.length > 0) return;
 
       const selectedDates = form.getFieldValue("selectedDates");
-      const hasNoDates = selectedDates.length === 0;
-      if (hasNoDates) {
+      if (selectedDates.length === 0) {
         setShowNoDatesWarning(true);
         return;
       }
+      await form.handleSubmit();
+    }
 
-      void form.handleSubmit();
-    };
-
-    const handleWarningConfirm = () => {
+    function handleWarningConfirm() {
       void form.handleSubmit();
       setShowNoDatesWarning(false);
-    };
+    }
 
-    const handleWarningDismiss = () => setShowNoDatesWarning(false);
-
-    const nameInputSlot = (
-      <form.AppField
-        name="name"
-        validators={{
-          onSubmit: ({ value }) => validateName({ value, existingNames }),
-        }}
-      >
-        {field => {
-          const hasVisibleError = field.state.meta.isTouched && !field.state.meta.isValid;
-          let errorMessage: string | undefined;
-          if (hasVisibleError) {
-            errorMessage = String(field.state.meta.errors[0]);
-          }
-
-          return (
-            <NameInputCard
-              name={field.state.value}
-              onNameChange={field.handleChange}
-              isSubmitting={isSubmitting}
-              isEditMode={isEditMode}
-              hasChanges={form.state.isDirty}
-              error={errorMessage}
-              onDelete={onDelete}
-              isDeleting={isDeleting}
-            />
-          );
-        }}
-      </form.AppField>
-    );
+    function handleWarningDismiss() {
+      setShowNoDatesWarning(false);
+    }
 
     return (
-      <form
-        onSubmit={handleSubmit}
-        className={cn("space-y-6", className)}
-      >
-        <form.AppField name="selectedDates">
-          {() => (
-            <DateInteractionSection
-              startRange={startRange}
-              endRange={endRange}
-              numDays={numDays}
-              nameInputSlot={nameInputSlot}
+      <>
+        <FormStep
+          className={containerClassName}
+          onSubmit={handleSubmit}
+          heading={
+            <FormStepHeading
+              step={step}
+              totalSteps={RESPONSE_STEPS.name}
+              heading={heading}
+              description={stepDescription}
             />
+          }
+          actions={
+            <form.Subscribe selector={state => state.isDirty}>
+              {isDirty => (
+                <FormStepActions
+                  submitLabel={submitLabel}
+                  onBack={backAction}
+                  isDisabled={isBusy || (!isAvailabilityStep && isEditMode && !isDirty)}
+                />
+              )}
+            </form.Subscribe>
+          }
+        >
+          <div hidden={!isAvailabilityStep}>
+            <form.AppField name="selectedDates">
+              {() => (
+                <DateInteractionSection
+                  startRange={startRange}
+                  endRange={endRange}
+                  numDays={numDays}
+                />
+              )}
+            </form.AppField>
+          </div>
+          {!isAvailabilityStep && (
+            <div className="space-y-4">
+              <form.AppField
+                name="name"
+                validators={{ onSubmit: ({ value }) => validateName({ value, existingNames }) }}
+              >
+                {field => (
+                  <field.Field>
+                    <field.FieldControl>
+                      <FormStepInput
+                        autoComplete="name"
+                        aria-label={RESPONSE_FORM_COPY.nameLabel}
+                        placeholder={RESPONSE_FORM_COPY.namePlaceholder}
+                      />
+                    </field.FieldControl>
+                    <field.FieldError />
+                  </field.Field>
+                )}
+              </form.AppField>
+              <DeleteResponseButton
+                onDelete={onDelete}
+                isDeleting={isDeleting}
+                isDisabled={isBusy}
+              />
+            </div>
           )}
-        </form.AppField>
-
+        </FormStep>
         <NoDatesWarningDialog
           isOpen={showNoDatesWarning}
           onConfirm={handleWarningConfirm}
           onDismiss={handleWarningDismiss}
         />
-      </form>
+      </>
     );
   },
 });
 
-interface DateInteractionSectionProps {
-  startRange: string;
-  endRange: string;
-  numDays: number;
-  nameInputSlot: React.ReactNode;
+function getAvailabilityWidthClassName(startRange: string, endRange: string): string {
+  const startDate = parseAPIDate(startRange);
+  const endDate = parseAPIDate(endRange);
+  const isRangeWithinOneMonth = isSameMonth(startDate, endDate);
+
+  return isRangeWithinOneMonth ? "md:max-w-md xl:max-w-[45rem]" : "md:max-w-3xl xl:max-w-5xl";
 }
 
-function DateInteractionSection({
-  startRange,
-  endRange,
-  numDays,
-  nameInputSlot,
-}: DateInteractionSectionProps) {
-  const field = useFormFieldContext<string[]>();
+function getHeading(isAvailabilityStep: boolean, isEditMode: boolean): string {
+  if (!isAvailabilityStep) return RESPONSE_FORM_COPY.nameHeading;
+  return isEditMode
+    ? RESPONSE_FORM_COPY.editAvailabilityHeading
+    : RESPONSE_FORM_COPY.availabilityHeading;
+}
 
-  const {
-    selectedDatesSet,
-    selectedRangeIds,
-    rangeStart,
-    availableRanges,
-    unavailableRanges,
-    compatibleWindowsCount,
-    hasSelectedRanges,
-    handleDateClick,
-    toggleRangeSelection,
-    deleteSelectedRanges,
-    markAllAs,
-  } = useDateInteraction({
-    startRange,
-    endRange,
-    numDays,
-    selectedDates: field.state.value,
-    onDatesChange: field.handleChange,
-  });
+function getSubmitLabel(isEditMode: boolean, isSubmitting: boolean): string {
+  if (isEditMode) {
+    return isSubmitting ? RESPONSE_FORM_COPY.savingLabel : RESPONSE_FORM_COPY.saveLabel;
+  }
+  return isSubmitting ? RESPONSE_FORM_COPY.submittingLabel : RESPONSE_FORM_COPY.submitLabel;
+}
+
+interface DeleteResponseButtonProps {
+  onDelete?: () => void;
+  isDeleting: boolean;
+  isDisabled: boolean;
+}
+
+function DeleteResponseButton({ onDelete, isDeleting, isDisabled }: DeleteResponseButtonProps) {
+  if (!onDelete) return null;
+  const label = isDeleting ? RESPONSE_FORM_COPY.deletingLabel : RESPONSE_FORM_COPY.deleteLabel;
 
   return (
-    <DateInteractionProvider
-      startRange={startRange}
-      endRange={endRange}
-      selectedDatesSet={selectedDatesSet}
-      rangeStart={rangeStart}
-      availableRanges={availableRanges}
-      unavailableRanges={unavailableRanges}
-      selectedRangeIds={selectedRangeIds}
-      hasSelectedRanges={hasSelectedRanges}
-      compatibleWindowsCount={compatibleWindowsCount}
-      handleDateClick={handleDateClick}
-      markAllAs={markAllAs}
-      toggleRangeSelection={toggleRangeSelection}
-      deleteSelectedRanges={deleteSelectedRanges}
+    <Button
+      type="button"
+      variant="ghost"
+      className="text-destructive hover:text-destructive"
+      onClick={onDelete}
+      disabled={isDisabled}
     >
-      <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[1fr_auto] xl:gap-6">
-        <SelectDatesCard />
-        <div className="xl:relative xl:row-span-2">
-          <div className="xl:absolute xl:inset-0">
-            <ManageDatesCard />
-          </div>
-        </div>
-        {nameInputSlot}
-      </div>
-    </DateInteractionProvider>
+      {label}
+    </Button>
   );
 }
 

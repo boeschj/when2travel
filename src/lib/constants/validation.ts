@@ -1,6 +1,6 @@
 export const PLAN_VALIDATION = {
   NAME_MIN_LENGTH: 3,
-  NAME_MAX_LENGTH: 100,
+  NAME_MAX_LENGTH: 64,
   DAYS_MIN: 1,
   DAYS_MAX: 60,
 } as const;

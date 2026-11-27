@@ -1,4 +1,4 @@
-import { Ban, CalendarDays, CheckCircle, ChevronDown, Trash2 } from "lucide-react";
+import { Ban, CheckCircle, ChevronDown, Trash2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import type { DateRange } from "@/lib/types";
@@ -56,6 +56,7 @@ function ManageDatesDropdownHeader({
     <div className="flex items-center justify-between px-2 py-1.5">
       <DropdownMenuLabel className="p-0">Manage Dates</DropdownMenuLabel>
       <Button
+        type="button"
         variant="outline"
         size="sm"
         onClick={onDeleteSelected}
@@ -132,13 +133,13 @@ function ManageDatesDropdown({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          type="button"
           variant="outline"
           size="sm"
-          className="h-8 xl:hidden"
+          className="h-11 xl:hidden"
         >
-          <CalendarDays className="mr-1 size-4" />
           <span>Manage</span>
-          <ChevronDown className="ml-1 size-4" />
+          <ChevronDown className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -226,12 +227,13 @@ function QuickActionsDropdown({ onMarkAllAs }: QuickActionsDropdownProps) {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
+          type="button"
           variant="outline"
           size="sm"
-          className="h-8"
+          className="h-11"
         >
           <span>Quick actions</span>
-          <ChevronDown className="ml-1 size-4" />
+          <ChevronDown className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

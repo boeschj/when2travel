@@ -3,8 +3,6 @@ import { useResponseEditTokens } from "@/hooks/use-auth-tokens";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import type { ErrorComponentProps } from "@tanstack/react-router";
-import { CalendarDays } from "lucide-react";
-import { motion } from "motion/react";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -12,6 +10,7 @@ import { ApiError } from "@/lib/errors";
 import { useDeleteResponse, useUpdateResponse } from "@/lib/mutations";
 import { responseKeys } from "@/lib/queries";
 import { getStorageRecord, STORAGE_KEYS } from "@/lib/storage";
+import { PageLayout } from "@/components/layout/form-layout";
 import { NavigationBlocker } from "@/components/navigation-blocker";
 import { ResponseForm } from "@/components/response-form/response-form";
 import { AppHeader } from "@/components/shared/app-header";
@@ -136,48 +135,37 @@ function EditResponseContent({ responseId, storedPlanId, returnUrl }: EditRespon
     updateResponseMutation.isPending ||
     updateResponseMutation.isSuccess ||
     deleteResponseMutation.isPending;
-  const shouldBlockNavigation = form.state.isDirty && !isMutationActive;
 
   return (
-    <div className="bg-background text-foreground relative flex min-h-screen w-full flex-col overflow-x-hidden">
+    <PageLayout>
       <AppHeader planId={plan.id} />
-      <main className="flex flex-1 flex-col items-center justify-center px-6 pt-10 pb-20 md:px-12 lg:px-20">
-        <div className="mx-auto flex w-full flex-col gap-12 md:w-fit">
-          <PageHeading planName={plan.name} />
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-          >
-            <form.AppForm>
-              <ResponseForm
-                form={form}
-                startRange={plan.startRange}
-                endRange={plan.endRange}
-                numDays={plan.numDays}
-                existingNames={otherRespondentNames}
-                isSubmitting={updateResponseMutation.isPending}
-                isEditMode
-                onDelete={handleDeleteRequest}
-                isDeleting={deleteResponseMutation.isPending}
-              />
-            </form.AppForm>
-          </motion.div>
-        </div>
-      </main>
-
-      <NavigationBlocker
-        shouldBlock={shouldBlockNavigation}
-        onDiscard={() => form.reset()}
+      <ResponseForm
+        key={responseId}
+        form={form}
+        startRange={plan.startRange}
+        endRange={plan.endRange}
+        numDays={plan.numDays}
+        description={plan.name}
+        existingNames={otherRespondentNames}
+        isSubmitting={updateResponseMutation.isPending}
+        isEditMode
+        onDelete={handleDeleteRequest}
+        isDeleting={deleteResponseMutation.isPending}
       />
-
+      <form.Subscribe selector={state => state.isDirty}>
+        {isDirty => (
+          <NavigationBlocker
+            shouldBlock={isDirty && !isMutationActive}
+            onDiscard={() => form.reset()}
+          />
+        )}
+      </form.Subscribe>
       <DeleteResponseDialog
         open={isDeleteDialogOpen}
         onOpenChange={setIsDeleteDialogOpen}
         onConfirm={handleDeleteConfirm}
       />
-    </div>
+    </PageLayout>
   );
 }
 
@@ -188,25 +176,6 @@ function EditResponseErrorComponent({ reset }: ErrorComponentProps) {
       message="Please try navigating from the plan page."
       onRetry={reset}
     />
-  );
-}
-
-function PageHeading({ planName }: { planName: string }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: -20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      className="space-y-2"
-    >
-      <h1 className="text-foreground text-4xl leading-tight font-black tracking-[-0.033em] sm:text-5xl">
-        Edit Your Availability
-      </h1>
-      <div className="text-muted-foreground flex items-center gap-2">
-        <CalendarDays className="size-5" />
-        <p className="text-lg leading-normal font-normal">{planName}</p>
-      </div>
-    </motion.div>
   );
 }
 
